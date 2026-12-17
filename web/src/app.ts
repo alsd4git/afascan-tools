@@ -1,3 +1,5 @@
+import { paddleBatch } from './paddle-client.js';
+import { marker, originalReading } from './paddle.js';
 import './style.css';
 import { renderDashboard } from './dashboard.js';
 import { createBackup, downloadText, parseImport, recordsToCsv } from './import-export.js';
@@ -15,7 +17,13 @@ app.innerHTML = `
 <main>
 <div id="notice" class="notice" hidden></div>
 <section id="tab-import" class="tab active">
-  <div class="privacy"><strong>I tuoi referti restano su questo dispositivo.</strong><span>L'OCR viene eseguito localmente con risorse Tesseract.js servite dalla stessa pagina. Lo screenshot originale resta disponibile solo durante la revisione.</span><span class="precision-note"><strong>Controlla sempre i valori estratti.</strong> Browser e CLI usano motori/configurazioni OCR differenti e possono produrre risultati leggermente diversi. La web app prova anche crop e passaggi mirati sulle aree più difficili; il CLI resta utile per elaborazioni offline e verifiche manuali. Le bande nere esterne degli screenshot standard vengono ignorate automaticamente quando riconosciute.</span></div>
+  <div class="privacy"><strong>I tuoi referti restano su questo dispositivo.</strong><span>Lo screenshot resta disponibile solo durante la revisione. Controlla i valori prima di salvare.</span>
+  <label class="field"><span>Modalità OCR</span><select id="ocr-mode">
+    <option value="tiny">Automatica · PaddleOCR Tiny</option>
+    <option value="small">Alta precisione · PaddleOCR Small</option>
+    <option value="light">Leggera · Tesseract</option>
+  </select></label>
+  <span id="mode-hint" class="precision-note"></span></div>
   <div id="drop" class="drop" tabindex="0"><strong>Trascina qui gli screenshot AfaScan</strong><span>oppure scegli file PNG/JPEG/WebP · puoi anche incollarli dagli appunti</span><button id="choose">Scegli screenshot</button><input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden /></div>
   <div id="ocr" class="card" hidden><div class="status"><strong id="ocr-name"></strong><span id="ocr-label"></span></div><p id="ocr-hint" class="ocr-hint"></p><progress id="ocr-progress" max="1"></progress></div>
   <div id="review" class="card" hidden></div>
@@ -46,7 +54,7 @@ const ocrHint = $('#ocr-hint');
 const ocrProgress = $<HTMLProgressElement>('#ocr-progress');
 const deleteAllReportsButton = $<HTMLButtonElement>('#delete-all-reports');
 let reports: StoredReport[] = [];
-type ReviewItem = { mode: 'new'; hash: string; text: string; base: AfaScanRecord; file: Blob | File; cropped: boolean; previewUrl?: string } | { mode: 'edit'; stored: StoredReport; base: AfaScanRecord };
+type ReviewItem = { mode: 'new'; original: File; engine: string; hash: string; text: string; base: AfaScanRecord; file: Blob | File; cropped: boolean; previewUrl?: string } | { mode: 'edit'; stored: StoredReport; base: AfaScanRecord };
 let queue: ReviewItem[] = [];
 let active: ReviewItem | null = null;
 let processing = false;
@@ -66,7 +74,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => b
 const numberFields: Array<[keyof AfaScanRecord, string, string]> = [
   ['height_cm','Altezza','cm'],['weight_kg','Peso','kg'],['muscle_mass_kg','Massa muscolare','kg'],['bone_mass_kg','Massa ossea','kg'],['body_fat_mass_kg','Massa grassa','kg'],['skeletal_muscle_mass_kg','Massa muscolare scheletrica','kg'],['bmi','BMI',''],['body_fat_percent','Grasso corporeo','%'],['score','Punteggio','/100'],['target_weight_kg','Peso obiettivo','kg'],['basal_metabolic_rate_kcal','Metabolismo basale','kcal'],['visceral_fat_level','Grasso viscerale',''],['protein_percent','Proteine','%'],['water_percent','Acqua','%']
 ];
-const escapeHtml = (value: unknown): string => { const div = document.createElement('div'); div.textContent = String(value ?? ''); return div.innerHTML; };
+const escapeHtml = (value: unknown): string => { const div = document.createElement('div'); div.textContent = String(value ?? ''); return div.innerHTML.replaceAll('"', '&quot;'); };
 const field = (name: string, label: string, value: unknown, suffix = '', type = 'number') => {
   const missing = value === null || value === undefined || value === '';
   return `<label class="field${missing ? ' missing' : ''}"><span>${label}${suffix ? ` <small>${suffix}</small>` : ''}${missing ? ' <small class="missing-label">mancante · verifica</small>' : ''}</span><input name="${name}" type="${type}" ${type === 'number' ? 'step="any"' : ''} value="${escapeHtml(value)}"></label>`;
@@ -79,9 +87,55 @@ function renderReview(item: ReviewItem): void {
   const segment = (kind: 'segment_fat_kg' | 'segment_lean_kg', title: string) => `<fieldset><legend>${title}</legend><div class="grid compact">${SEGMENT_NAMES.map((name) => field(`${kind}.${name}`, name.replaceAll('_',' '), current[kind]?.[name], 'kg')).join('')}</div></fieldset>`;
   const preview = previewUrl ? `<aside class="preview-card"><h3>${item.mode === 'new' && item.cropped ? 'Screenshot ripulito' : 'Screenshot originale'}</h3><p>${item.mode === 'new' && item.cropped ? 'Bande nere esterne rimosse automaticamente per facilitare la verifica.' : 'Usalo per verificare i valori prima di salvare.'}</p><button type="button" class="preview-trigger" id="open-preview"><img class="report-preview" src="${escapeHtml(previewUrl)}" alt="Screenshot AfaScan per la verifica"><span>Apri ingrandito</span></button><dialog class="preview-dialog" id="preview-dialog"><div class="preview-dialog-content"><div class="preview-dialog-toolbar"><strong>Screenshot AfaScan</strong><div><button type="button" class="secondary" data-zoom="-1" aria-label="Riduci zoom">−</button><button type="button" class="secondary" data-zoom="0">100%</button><button type="button" class="secondary" data-zoom="1" aria-label="Aumenta zoom">+</button><button type="button" class="secondary" id="close-preview">Chiudi</button></div></div><div class="preview-dialog-viewport"><img class="preview-dialog-image" src="${escapeHtml(previewUrl)}" alt="Screenshot AfaScan ingrandito"></div></div></dialog></aside>` : '';
   reviewRoot.innerHTML = `<div class="review-layout">${preview}<div class="review-form-panel"><div class="heading"><div><h2>${item.mode === 'new' ? 'Verifica dati estratti' : 'Modifica referto salvato'}</h2><p>${escapeHtml(current.source_file)}${current.review_required ? ' · revisione consigliata' : ''}</p></div></div>
-<form id="review-form"><div class="grid">${field('date','Data referto',current.date,'','date')}${field('report_id','ID referto',current.report_id,'','text')}${field('gender','Sesso',current.gender,'','text')}${numberFields.map(([key,label,suffix]) => field(String(key),label,current[key],suffix)).join('')}</div><div class="segments">${segment('segment_fat_kg','Massa grassa segmentale')}${segment('segment_lean_kg','Massa magra segmentale')}</div><details><summary>Testo OCR grezzo (inglese)</summary><pre>${escapeHtml(item.mode === 'new' ? item.text : item.stored.ocr_text || 'Non disponibile per dati importati dal CLI.')}</pre></details><div class="review-actions"><button type="button" id="cancel" class="secondary">${item.mode === 'new' ? 'Scarta' : 'Annulla'}</button><button type="submit">Salva referto</button></div></form></div></div>`;
+${item.mode === 'new' ? '<p>'+item.engine+'</p>' : ''}
+${item.mode === 'new' && item.engine === 'PaddleOCR Tiny' ? '<button type="button" class="secondary" id="retry">Ricontrolla con Small (modello da 21 MB)</button><p id="retry-note" role="status"></p>' : ''}
+<form id="review-form"><div class="grid">${field('date','Data referto',current.date,'','date')}${field('report_id','ID referto',current.report_id,'','text')}${field('gender','Sesso',current.gender,'','text')}${numberFields.map(([key,label,suffix]) => field(String(key),label,current[key],suffix)).join('')}</div><div class="segments">${segment('segment_fat_kg','Massa grassa segmentale')}${segment('segment_lean_kg','Massa magra segmentale')}</div><details><summary>Testo OCR grezzo</summary><pre>${escapeHtml(item.mode === 'new' ? item.text : item.stored.ocr_text || 'Non disponibile per dati importati dal CLI.')}</pre></details><div class="review-actions"><button type="button" id="cancel" class="secondary">${item.mode === 'new' ? 'Scarta' : 'Annulla'}</button><button type="submit">Salva referto</button></div></form></div></div>`;
   reviewRoot.hidden = false;
   $('#cancel').addEventListener('click', () => finishReview(true));
+  const retry = reviewRoot.querySelector<HTMLButtonElement>('#retry');
+  if (retry && item.mode === 'new') {
+    const touched = new Set<string>();
+    const form = $<HTMLFormElement>('#review-form');
+    form.addEventListener('input', e => touched.add((e.target as HTMLInputElement).name));
+    retry.onclick = async () => {
+      const note = $('#retry-note');
+      retry.disabled = true;
+      note.textContent = 'Ricontrollo in corso…';
+      const batch = paddleBatch('small');
+      try {
+        const result = await batch.read(item.original).catch(() => null);
+        if (active !== item) return;
+        if (!result) {
+          note.textContent = 'Small non disponibile. I dati non sono cambiati.';
+          retry.disabled = false;
+          return;
+        }
+        let filled = 0, conflicts = 0;
+        for (const input of form.querySelectorAll('input')) {
+          if (touched.has(input.name)) continue;
+          const [key,part] = input.name.split('.');
+          const raw = result.record[key as keyof AfaScanRecord];
+          const value = part && typeof raw === 'object' && raw ? raw[part as typeof SEGMENT_NAMES[number]] : raw;
+          if (value == null) continue;
+          const label = input.closest('label')!;
+          if (!input.value) {
+            input.value = String(value);
+            label.classList.remove('missing');
+            label.querySelector('.missing-label')?.remove();
+            filled++;
+          } else if (input.value !== String(value)) {
+            label.classList.add('missing');
+            label.querySelector('span')!.append(' · Small propone ' + value);
+            conflicts++;
+          }
+        }
+        item.text += '\n\n' + result.text;
+        form.querySelector('pre')!.textContent = item.text;
+        retry.hidden = true;
+        note.textContent = 'Campi completati: ' + filled + '. Differenze da verificare: ' + conflicts + '. Modifiche manuali conservate.';
+      } finally { batch.close(); }
+    };
+  }
   if (previewUrl) {
     const previewDialog = $<HTMLDialogElement>('#preview-dialog');
     const previewImage = $<HTMLImageElement>('.preview-dialog-image');
@@ -143,8 +197,9 @@ function renderReports(): void {
 }
 function editReport(id: string): void {
   const stored = reports.find((r) => r.id === id); if (!stored) return;
-  const raw = stored.ocr_text ? deserializeOcrText(stored.ocr_text) : null;
-  const base = raw ? extractOcrRecord(stored.source_file, raw.primary, raw.supplementary) : stored.extracted_record;
+  const raw = stored.ocr_text && !stored.ocr_text.startsWith(marker) ? deserializeOcrText(stored.ocr_text) : null;
+  const base = raw ? extractOcrRecord(stored.source_file, raw.primary, raw.supplementary)
+    : stored.ocr_text ? originalReading(stored.source_file,stored.ocr_text) : stored.extracted_record;
   tab('import'); renderReview({ mode: 'edit', stored, base });
 }
 async function removeReport(id: string): Promise<void> {
@@ -184,6 +239,16 @@ function updateOcrStatus(status: string, progress: number, current: string): voi
   }
 }
 
+const mode = $<HTMLSelectElement>('#ocr-mode');
+function describeMode() {
+  $('#mode-hint').textContent = mode.value === 'light'
+    ? 'Circa 6 MB al primo uso. Non carica PaddleOCR.'
+    : (mode.value === 'small' ? 'Modello da 21 MB per i dettagli più difficili.' : 'Modello da 4,5 MB per i referti standard.')
+      + ' Il motore aggiunge circa 14 MB prima della compressione. Se il formato non è riconosciuto o PaddleOCR non parte, useremo Tesseract.';
+}
+mode.onchange = describeMode;
+describeMode();
+
 async function processFiles(files: File[]): Promise<void> {
   const images = files.filter((file) => file.type.startsWith('image/')); if (!images.length) return;
   if (processing) {
@@ -191,6 +256,9 @@ async function processFiles(files: File[]): Promise<void> {
     return;
   }
   processing = true;
+  mode.disabled = true;
+  const variant = mode.value === 'small' ? 'small' : 'tiny';
+  const batch = mode.value === 'light' ? null : paddleBatch(variant);
   const chooseButton = $<HTMLButtonElement>('#choose');
   const dropArea = $('#drop');
   chooseButton.disabled = true;
@@ -203,11 +271,10 @@ async function processFiles(files: File[]): Promise<void> {
 
   ocrName.textContent = 'Preparazione motore OCR';
   ocrLabel.textContent = 'Caricamento risorse OCR locali…';
-  ocrHint.textContent = 'Al primo avvio vengono scaricati circa 6 MB di risorse locali. Gli avvii successivi possono riutilizzare la cache del browser.';
+  ocrHint.textContent = $('#mode-hint').textContent;
   ocrProgress.removeAttribute('value');
 
   try {
-    worker = await createOcrWorker((status, progress) => updateOcrStatus(status, progress, current));
     for (const file of images) {
       current = file.name || `clipboard-${Date.now()}.png`;
       ocrName.textContent = current;
@@ -217,16 +284,31 @@ async function processFiles(files: File[]): Promise<void> {
       const hash = await sha256(file);
       if (reports.some((r) => r.source_sha256 === hash)) { skipped += 1; continue; }
       const prepared = await prepareOcrImage(file);
-      const ocr = await recognize(worker, file, prepared);
-      const text = serializeOcrText(ocr);
-      const record = tidyRecord(extractOcrRecord(current, ocr.primary, ocr.supplementary));
+      let engine = variant === 'small' ? 'PaddleOCR Small' : 'PaddleOCR Tiny';
+      ocrLabel.textContent = engine;
+      ocrHint.textContent = $('#mode-hint').textContent;
+      const reading = await batch?.read(file).catch(() => null);
+      let text: string, record: AfaScanRecord;
+      if (reading) {
+        text = reading.text;
+        record = { ...reading.record, source_file: current };
+      } else {
+        engine = batch ? 'Tesseract · formato non riconosciuto o PaddleOCR non disponibile' : 'Tesseract';
+        ocrLabel.textContent = engine;
+        worker ??= await createOcrWorker((status, progress) => updateOcrStatus(status, progress, current));
+        const ocr = await recognize(worker, file, prepared);
+        text = serializeOcrText(ocr);
+        record = tidyRecord(extractOcrRecord(current, ocr.primary, ocr.supplementary));
+      }
       if (record.report_id && reports.some((r) => r.extracted_record.report_id === record.report_id)) { skipped += 1; continue; }
-      queue.push({ mode: 'new', hash, text, base: record, file: prepared.source, cropped: prepared.cropped }); added += 1;
+      queue.push({ mode: 'new', original: file, engine, hash, text, base: record, file: prepared.source, cropped: prepared.cropped }); added += 1;
     }
   } catch (error) {
     failed = true;
     message(error instanceof Error ? error.message : 'OCR non riuscito', true);
   } finally {
+    batch?.close();
+    mode.disabled = false;
     processing = false;
     chooseButton.disabled = false;
     dropArea.removeAttribute('aria-busy');

@@ -19,13 +19,17 @@ Il progetto organizza le misure riportate dallo strumento e non fornisce interpr
 
 [Apri la web app](https://alsd4git.github.io/afascan-tools/). Non serve installare il CLI.
 
-Puoi trascinare, selezionare o incollare uno o più screenshot. Il browser calcola un hash SHA-256 locale, esegue OCR con Tesseract.js/WebAssembly, estrae lo stesso schema usato dal CLI, mostra i dati per la revisione e salva localmente il risultato.
+Puoi trascinare, selezionare o incollare uno o più screenshot. Il browser calcola un hash SHA-256 locale, esegue OCR sul dispositivo, estrae lo stesso schema usato dal CLI, mostra i dati per la revisione e salva localmente il risultato.
 
-Web app e CLI usano motori/configurazioni OCR differenti e possono produrre testo leggermente diverso; il parser normalizzato rimane allineato tramite fixture condivise e la revisione manuale dei valori resta consigliata.
+- **Automatica** usa PP-OCRv6 Tiny sui ritagli dei referti standard. In revisione puoi ricontrollare con Small. Completa i campi vuoti non modificati e segnala le differenze senza sovrascrivere valori.
+- **Alta precisione** usa direttamente PP-OCRv6 Small, senza caricare Tiny.
+- **Leggera** usa Tesseract.js. È anche il fallback se il formato non è riconosciuto o PaddleOCR non è disponibile.
+
+Il modello scelto (Tiny circa 4,5 MB, Small circa 21 MB) e ONNX Runtime Web (circa 14 MB non compressi) sono caricati su richiesta. Il browser può riutilizzare la cache HTTP. Verifica sempre i risultati, soprattutto con immagini ridimensionate o compresse. Il CLI continua a usare Tesseract.
 
 ### Privacy e persistenza
 
-Gli screenshot originali **non vengono salvati** e non vengono inviati a un backend. Worker, core WASM e dati lingua di Tesseract sono copiati nella build e serviti dalla stessa GitHub Page.
+Gli screenshot originali **non vengono salvati** e non vengono inviati a un backend. Worker, modelli PaddleOCR, core WASM e dati lingua di Tesseract sono copiati nella build e serviti dalla stessa GitHub Page.
 
 IndexedDB conserva soltanto:
 
@@ -115,7 +119,7 @@ npm test
 npm run dev
 ```
 
-`npm run dev` copia prima in `web/public/ocr/` worker, core e lingua inglese installati dai pacchetti npm. La directory è generata e non viene versionata.
+Dev, test e build preparano gli asset in `web/public/ocr/` (non versionata). Al primo avvio dopo `npm ci` servono circa 25 MB da Hugging Face per [Tiny](https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_rec_onnx) e [Small](https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx). Lo script verifica gli SHA-256 prima di usare i file. Per lavorare offline dopo l’installazione si possono predisporre `tiny.onnx` e `small.onnx` in `web/node_modules/.cache/paddle/`.
 
 Durante la revisione l’app mostra lo screenshot originale a fianco dei campi; puoi aprirlo in una finestra ingrandita e usare i comandi di zoom. Sugli screenshot AfaScan con bande nere esterne, il passaggio OCR prova a ritagliare automaticamente solo l’area del referto; se il rilevamento non è abbastanza netto usa l’immagine originale.
 
@@ -139,7 +143,7 @@ Per pubblicare un fork, configura **Settings → Pages → Source → GitHub Act
 ```text
 parse_scans.py              # importazione OCR CLI e generazione output
 dashboard.template.html     # dashboard condivisa CLI/web
-web/                        # web app TypeScript + Vite + Tesseract.js
+web/                        # web app TypeScript + Vite + PaddleOCR + Tesseract.js
 docs/dashboard-preview.jpg  # preview con dati sintetici
 screenshots/                # screenshot originali (locale)
 data/                       # OCR, measurements e override locali
