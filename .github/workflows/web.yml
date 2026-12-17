@@ -64,7 +64,7 @@ jobs:
 
   publish:
     name: Publish branch preview
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && !startsWith(github.ref_name, 'dependabot/')
     needs: build
     runs-on: ubuntu-latest
     concurrency:
