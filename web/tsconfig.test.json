@@ -8,5 +8,5 @@
     "moduleResolution": "NodeNext",
     "isolatedModules": false
   },
-  "include": ["src/model.ts", "src/parser.ts", "src/import-export.ts", "src/ocr.ts", "src/paddle.ts"]
+  "include": ["src/model.ts", "src/parser.ts", "src/import-export.ts", "src/ocr.ts", "src/paddle.ts", "src/review-navigation.ts"]
 }

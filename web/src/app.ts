@@ -1,3 +1,4 @@
+import { setupReviewNavigation } from './review-navigation.js';
 import { paddleBatch } from './paddle-client.js';
 import { marker, originalReading } from './paddle.js';
 import './style.css';
@@ -12,19 +13,19 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Missing #app');
 
 app.innerHTML = `
-<header class="site-header"><div><h1>AfaScan Tools</h1><p>OCR locale e storico dei referti. Gli screenshot vengono elaborati nel browser e non vengono inviati.</p></div><a href="https://github.com/alsd4git/afascan-tools" target="_blank" rel="noreferrer">GitHub</a></header>
+<header class="site-header"><div><h1>AfaScan Tools</h1><p>OCR e storico dei referti sul tuo dispositivo.</p></div><a href="https://github.com/alsd4git/afascan-tools" target="_blank" rel="noreferrer">GitHub</a></header>
 <nav class="tabs"><button data-tab="import" class="active">Importa</button><button data-tab="dashboard">Dashboard</button><button data-tab="reports">Referti <span id="report-count"></span></button><button data-tab="data">Dati</button></nav>
 <main>
 <div id="notice" class="notice" hidden></div>
 <section id="tab-import" class="tab active">
-  <div class="privacy"><strong>I tuoi referti restano su questo dispositivo.</strong><span>Lo screenshot resta disponibile solo durante la revisione. Controlla i valori prima di salvare.</span>
+  <div class="privacy"><strong>Gli screenshot restano nel browser.</strong>
   <label class="field"><span>Modalità OCR</span><select id="ocr-mode">
     <option value="tiny">Automatica · PaddleOCR Tiny</option>
     <option value="small">Alta precisione · PaddleOCR Small</option>
     <option value="light">Leggera · Tesseract</option>
   </select></label>
-  <span id="mode-hint" class="precision-note"></span></div>
-  <div id="drop" class="drop" tabindex="0"><strong>Trascina qui gli screenshot AfaScan</strong><span>oppure scegli file PNG/JPEG/WebP · puoi anche incollarli dagli appunti</span><button id="choose">Scegli screenshot</button><input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden /></div>
+  <details><summary>Download e privacy</summary><span id="mode-hint"></span> Lo screenshot è disponibile solo durante la revisione.</details></div>
+  <div id="drop" class="drop" tabindex="0"><strong>Importa screenshot AfaScan</strong><span>PNG, JPEG o WebP. Puoi anche trascinarli o incollarli.</span><button id="choose">Scegli screenshot</button><input id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple hidden /></div>
   <div id="ocr" class="card" hidden><div class="status"><strong id="ocr-name"></strong><span id="ocr-label"></span></div><p id="ocr-hint" class="ocr-hint"></p><progress id="ocr-progress" max="1"></progress></div>
   <div id="review" class="card" hidden></div>
 </section>
@@ -71,31 +72,40 @@ function tab(name: string): void {
 }
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => button.addEventListener('click', () => tab(button.dataset.tab || 'import')));
 
+const segmentLabels: Record<typeof SEGMENT_NAMES[number], string> = {
+  right_arm: 'Braccio destro', left_arm: 'Braccio sinistro', trunk: 'Tronco',
+  right_leg: 'Gamba destra', left_leg: 'Gamba sinistra',
+};
 const numberFields: Array<[keyof AfaScanRecord, string, string]> = [
   ['height_cm','Altezza','cm'],['weight_kg','Peso','kg'],['muscle_mass_kg','Massa muscolare','kg'],['bone_mass_kg','Massa ossea','kg'],['body_fat_mass_kg','Massa grassa','kg'],['skeletal_muscle_mass_kg','Massa muscolare scheletrica','kg'],['bmi','BMI',''],['body_fat_percent','Grasso corporeo','%'],['score','Punteggio','/100'],['target_weight_kg','Peso obiettivo','kg'],['basal_metabolic_rate_kcal','Metabolismo basale','kcal'],['visceral_fat_level','Grasso viscerale',''],['protein_percent','Proteine','%'],['water_percent','Acqua','%']
 ];
 const escapeHtml = (value: unknown): string => { const div = document.createElement('div'); div.textContent = String(value ?? ''); return div.innerHTML.replaceAll('"', '&quot;'); };
 const field = (name: string, label: string, value: unknown, suffix = '', type = 'number') => {
-  const missing = value === null || value === undefined || value === '';
-  return `<label class="field${missing ? ' missing' : ''}"><span>${label}${suffix ? ` <small>${suffix}</small>` : ''}${missing ? ' <small class="missing-label">mancante · verifica</small>' : ''}</span><input name="${name}" type="${type}" ${type === 'number' ? 'step="any"' : ''} value="${escapeHtml(value)}"></label>`;
+  return `<label class="field"><span>${label}${suffix ? ` <small>${suffix}</small>` : ''} <small class="missing-label" hidden>mancante</small></span><input name="${name}" type="${type}" ${type === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${escapeHtml(value)}"></label>`;
 };
 
 function renderReview(item: ReviewItem): void {
   active = item;
   const current = item.mode === 'edit' ? applyOverrides(item.base, item.stored.overrides) : tidyRecord(item.base);
   const previewUrl = item.mode === 'new' ? (item.previewUrl ||= URL.createObjectURL(item.file)) : null;
-  const segment = (kind: 'segment_fat_kg' | 'segment_lean_kg', title: string) => `<fieldset><legend>${title}</legend><div class="grid compact">${SEGMENT_NAMES.map((name) => field(`${kind}.${name}`, name.replaceAll('_',' '), current[kind]?.[name], 'kg')).join('')}</div></fieldset>`;
-  const preview = previewUrl ? `<aside class="preview-card"><h3>${item.mode === 'new' && item.cropped ? 'Screenshot ripulito' : 'Screenshot originale'}</h3><p>${item.mode === 'new' && item.cropped ? 'Bande nere esterne rimosse automaticamente per facilitare la verifica.' : 'Usalo per verificare i valori prima di salvare.'}</p><button type="button" class="preview-trigger" id="open-preview"><img class="report-preview" src="${escapeHtml(previewUrl)}" alt="Screenshot AfaScan per la verifica"><span>Apri ingrandito</span></button><dialog class="preview-dialog" id="preview-dialog"><div class="preview-dialog-content"><div class="preview-dialog-toolbar"><strong>Screenshot AfaScan</strong><div><button type="button" class="secondary" data-zoom="-1" aria-label="Riduci zoom">−</button><button type="button" class="secondary" data-zoom="0">100%</button><button type="button" class="secondary" data-zoom="1" aria-label="Aumenta zoom">+</button><button type="button" class="secondary" id="close-preview">Chiudi</button></div></div><div class="preview-dialog-viewport"><img class="preview-dialog-image" src="${escapeHtml(previewUrl)}" alt="Screenshot AfaScan ingrandito"></div></div></dialog></aside>` : '';
-  reviewRoot.innerHTML = `<div class="review-layout">${preview}<div class="review-form-panel"><div class="heading"><div><h2>${item.mode === 'new' ? 'Verifica dati estratti' : 'Modifica referto salvato'}</h2><p>${escapeHtml(current.source_file)}${current.review_required ? ' · revisione consigliata' : ''}</p></div></div>
+  const segment = (kind: 'segment_fat_kg' | 'segment_lean_kg', title: string) => `<fieldset><legend>${title}</legend><div class="grid compact">${SEGMENT_NAMES.map((name) => field(`${kind}.${name}`, segmentLabels[name], current[kind]?.[name], 'kg')).join('')}</div></fieldset>`;
+  const preview = previewUrl ? `<aside class="preview-card"><h3>${item.mode === 'new' && item.cropped ? 'Screenshot ripulito' : 'Screenshot originale'}</h3><p>${item.mode === 'new' && item.cropped ? 'Bande nere esterne rimosse automaticamente per facilitare la verifica.' : 'Usalo per verificare i valori prima di salvare.'}</p><button type="button" class="preview-trigger" id="open-preview"><img class="report-preview" src="${escapeHtml(previewUrl)}" alt="Screenshot AfaScan per la verifica"><span>Ingrandisci screenshot</span></button><dialog class="preview-dialog" aria-label="Screenshot AfaScan" id="preview-dialog"><div class="preview-dialog-content"><div class="preview-dialog-toolbar"><strong>Screenshot AfaScan</strong><div><button type="button" class="secondary" data-zoom="-1" aria-label="Riduci zoom">−</button><button type="button" class="secondary" data-zoom="0" aria-label="Ripristina zoom">100%</button><button type="button" class="secondary" data-zoom="1" aria-label="Aumenta zoom">+</button><button type="button" class="secondary" id="close-preview">Chiudi</button></div></div><div class="preview-dialog-viewport"><img class="preview-dialog-image" src="${escapeHtml(previewUrl)}" alt="Screenshot AfaScan ingrandito"></div></div></dialog></aside>` : '';
+  reviewRoot.innerHTML = `<div class="review-layout">${preview}<div class="review-form-panel"><div class="heading"><div><h2 tabindex="-1">${item.mode === 'new' ? 'Verifica dati estratti' : 'Modifica referto salvato'}</h2><p>${escapeHtml(current.source_file)}</p></div></div>
 ${item.mode === 'new' ? '<p>'+item.engine+'</p>' : ''}
-${item.mode === 'new' && item.engine === 'PaddleOCR Tiny' ? '<button type="button" class="secondary" id="retry">Ricontrolla con Small (modello da 21 MB)</button><p id="retry-note" role="status"></p>' : ''}
-<form id="review-form"><div class="grid">${field('date','Data referto',current.date,'','date')}${field('report_id','ID referto',current.report_id,'','text')}${field('gender','Sesso',current.gender,'','text')}${numberFields.map(([key,label,suffix]) => field(String(key),label,current[key],suffix)).join('')}</div><div class="segments">${segment('segment_fat_kg','Massa grassa segmentale')}${segment('segment_lean_kg','Massa magra segmentale')}</div><details><summary>Testo OCR grezzo</summary><pre>${escapeHtml(item.mode === 'new' ? item.text : item.stored.ocr_text || 'Non disponibile per dati importati dal CLI.')}</pre></details><div class="review-actions"><button type="button" id="cancel" class="secondary">${item.mode === 'new' ? 'Scarta' : 'Annulla'}</button><button type="submit">Salva referto</button></div></form></div></div>`;
+${item.mode === 'new' && item.engine === 'PaddleOCR Tiny' ? '<button type="button" class="secondary" id="retry">Ricontrolla con Small · 21 MB</button><p id="retry-note" role="status"></p>' : ''}
+<form id="review-form"><div class="grid">${field('date','Data referto',current.date,'','date')}${field('report_id','ID referto',current.report_id,'','text')}${field('gender','Sesso',current.gender,'','text')}${numberFields.map(([key,label,suffix]) => field(String(key),label,current[key],suffix)).join('')}</div><div class="segments">${segment('segment_fat_kg','Massa grassa segmentale')}${segment('segment_lean_kg','Massa magra segmentale')}</div><details><summary>Testo OCR grezzo</summary><pre>${escapeHtml(item.mode === 'new' ? item.text : item.stored.ocr_text || 'Non disponibile per dati importati dal CLI.')}</pre></details><div class="review-actions"><button type="button" class="secondary" id="next-gap" title="Vai al prossimo campo mancante">Mancanti: <span aria-live="polite"></span></button><button type="button" id="cancel" class="secondary">${item.mode === 'new' ? 'Scarta' : 'Annulla'}</button><button type="submit">Salva</button></div></form></div></div>`;
   reviewRoot.hidden = false;
   $('#cancel').addEventListener('click', () => finishReview(true));
+  const form = $<HTMLFormElement>('#review-form');
+  const refreshGaps = setupReviewNavigation(form);
+  requestAnimationFrame(() => {
+    if (active !== item || !reviewRoot.getClientRects().length) return;
+    reviewRoot.querySelector('h2')!.focus({ preventScroll: true });
+    reviewRoot.scrollIntoView({ block: 'start' });
+  });
   const retry = reviewRoot.querySelector<HTMLButtonElement>('#retry');
   if (retry && item.mode === 'new') {
     const touched = new Set<string>();
-    const form = $<HTMLFormElement>('#review-form');
     form.addEventListener('input', e => touched.add((e.target as HTMLInputElement).name));
     retry.onclick = async () => {
       const note = $('#retry-note');
@@ -120,15 +130,14 @@ ${item.mode === 'new' && item.engine === 'PaddleOCR Tiny' ? '<button type="butto
           const label = input.closest('label')!;
           if (!input.value) {
             input.value = String(value);
-            label.classList.remove('missing');
-            label.querySelector('.missing-label')?.remove();
             filled++;
           } else if (input.value !== String(value)) {
-            label.classList.add('missing');
+            label.classList.add('conflict');
             label.querySelector('span')!.append(' · Small propone ' + value);
             conflicts++;
           }
         }
+        refreshGaps();
         item.text += '\n\n' + result.text;
         form.querySelector('pre')!.textContent = item.text;
         retry.hidden = true;
@@ -140,13 +149,17 @@ ${item.mode === 'new' && item.engine === 'PaddleOCR Tiny' ? '<button type="butto
     const previewDialog = $<HTMLDialogElement>('#preview-dialog');
     const previewImage = $<HTMLImageElement>('.preview-dialog-image');
     let zoom = 1;
-    const updateZoom = (): void => { previewImage.style.transform = `scale(${zoom})`; previewDialog.querySelector<HTMLButtonElement>('[data-zoom="0"]')!.textContent = `${Math.round(zoom * 100)}%`; };
-    $('#open-preview').addEventListener('click', () => { zoom = 1; updateZoom(); previewDialog.showModal(); });
+    const updateZoom = (): void => {
+      const percent = Math.round(zoom * 100) + '%';
+      previewImage.style.inlineSize = percent;
+      previewDialog.querySelector<HTMLButtonElement>('[data-zoom="0"]')!.textContent = percent;
+    };
+    $('#open-preview').addEventListener('click', () => { zoom = 1; updateZoom(); previewDialog.showModal(); previewImage.parentElement!.scrollTo(0, 0); });
     $('#close-preview').addEventListener('click', () => previewDialog.close());
     previewDialog.querySelectorAll<HTMLButtonElement>('[data-zoom]').forEach((button) => button.addEventListener('click', () => { const delta = Number(button.dataset.zoom); zoom = delta === 0 ? 1 : Math.min(3, Math.max(1, zoom + delta * 0.5)); updateZoom(); }));
     previewDialog.addEventListener('click', (event) => { if (event.target === previewDialog) previewDialog.close(); });
   }
-  $<HTMLFormElement>('#review-form').addEventListener('submit', (event) => { event.preventDefault(); void saveReview(new FormData(event.currentTarget as HTMLFormElement)); });
+  form.addEventListener('submit', (event) => { event.preventDefault(); void saveReview(new FormData(event.currentTarget as HTMLFormElement)); });
 }
 function formNumber(form: FormData, name: string): number | null {
   const value = String(form.get(name) ?? '').trim();
