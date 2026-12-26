@@ -15,7 +15,7 @@ Il progetto organizza le misure riportate dallo strumento e non fornisce interpr
 
 ![Preview della dashboard AfaScan con dati sintetici](docs/dashboard-preview.jpg)
 
-Segui il [walkthrough OCR con un referto interamente sintetico](docs/ocr-demo/README.md) per riprodurre importazione, revisione, correzione manuale ed esportazione.
+Segui la [guida OCR con un referto interamente sintetico](docs/ocr-demo/README.md) per riprodurre importazione, revisione, correzione manuale ed esportazione.
 
 ## Web app
 
@@ -40,7 +40,7 @@ IndexedDB conserva soltanto:
 - correzioni/override;
 - hash SHA-256 e metadati tecnici necessari a deduplicazione e migrazioni.
 
-La memoria del browser non è un backup. Dalla sezione **Import / Export** puoi scaricare `measurements.json`, `measurements.csv` o `afascan-backup.json`; il backup completo include OCR e override ma mai gli screenshot.
+La memoria del browser non è un backup. Dalla sezione **Dati** puoi scaricare `measurements.json`, `measurements.csv` o `afascan-backup.json`; il backup completo include OCR e override ma mai gli screenshot.
 
 Le preview dei branch usano namespace IndexedDB separati dalla versione canonica, così i dati di test non vengono mescolati con l'archivio principale.
 
