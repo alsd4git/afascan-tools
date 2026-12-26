@@ -1,0 +1,2 @@
+date,source_file,weight_kg,skeletal_muscle_mass_kg,body_fat_percent,body_fat_mass_kg,bmi,basal_metabolic_rate_kcal,visceral_fat_level,water_percent,protein_percent,score,target_weight_kg,review_required,segment_fat_right_arm_kg,segment_fat_left_arm_kg,segment_fat_trunk_kg,segment_fat_right_leg_kg,segment_fat_left_leg_kg,segment_lean_right_arm_kg,segment_lean_left_arm_kg,segment_lean_trunk_kg,segment_lean_right_leg_kg,segment_lean_left_leg_kg
+2026-12-24,Screenshot_20261224-143017.png,63.8,,31.7,20.2,24.3,,5,,,,,true,,,,,,,,,,

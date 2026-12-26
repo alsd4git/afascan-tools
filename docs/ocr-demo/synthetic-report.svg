@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1800" viewBox="0 0 1200 1800">
+  <rect width="1200" height="1800" fill="#141820"/>
+  <rect x="70" y="55" width="1060" height="1690" rx="26" fill="#f7f8fa"/>
+  <text x="115" y="145" font-family="Arial,sans-serif" font-size="52" font-weight="700" fill="#152239">AFASCAN · DEMO FICTIONAL</text>
+  <text x="115" y="215" font-family="Arial,sans-serif" font-size="31" fill="#26364f">Body Composition Analysis</text>
+  <text x="115" y="275" font-family="Arial,sans-serif" font-size="27" fill="#26364f">2026-12-24 14:30:17</text>
+  <text x="115" y="325" font-family="Arial,sans-serif" font-size="25" fill="#26364f">Report ID 20261224143017</text>
+  <text x="115" y="375" font-family="Arial,sans-serif" font-size="26" fill="#26364f">162   39   Female</text>
+  <path d="M115 405h970" stroke="#9ba5b3" stroke-width="2"/>
+  <text x="115" y="465" font-family="Arial,sans-serif" font-size="28" fill="#536176">Weight =</text>
+  <text x="115" y="515" font-family="Arial,sans-serif" font-size="35" font-weight="700" fill="#16263f">63.8 kg   23.6 kg   2.4 kg   20.2 kg</text>
+  <text x="115" y="575" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Weight (kg)</text>
+  <text x="115" y="610" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">63.8</text>
+  <text x="115" y="685" font-family="Arial,sans-serif" font-size="26" fill="#26364f">BMI (kg/m2)</text>
+  <text x="115" y="720" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">24.3</text>
+  <text x="115" y="795" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Body Fat Percent (%)</text>
+  <text x="115" y="830" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">31.7</text>
+  <text x="115" y="905" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Skeletal Muscle Mass (Kg)</text>
+  <text x="115" y="940" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">23.6</text>
+  <text x="115" y="1015" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Score</text>
+  <text x="115" y="1050" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">73</text>
+  <text x="115" y="1125" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Target Weight (kg)</text>
+  <text x="115" y="1160" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">58.2</text>
+  <text x="115" y="1235" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Basal Metabolic Rate (kcal)</text>
+  <text x="115" y="1270" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">1378</text>
+  <text x="115" y="1345" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Visceral Fat Level</text>
+  <text x="115" y="1380" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">5</text>
+  <text x="115" y="1455" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Protein Percent (%)</text>
+  <text x="115" y="1490" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">15.9</text>
+  <text x="115" y="1565" font-family="Arial,sans-serif" font-size="26" fill="#26364f">Water Percent (%)</text>
+  <text x="115" y="1600" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#16263f">49.8</text>
+  <path d="M115 1640h970" stroke="#9ba5b3" stroke-width="2"/>
+  <text x="115" y="1685" font-family="Arial,sans-serif" font-size="22" fill="#26364f">Synthetic sample; not a real person's health report.</text>
+  <text x="115" y="1720" font-family="Arial,sans-serif" font-size="22" fill="#26364f">All values and identifiers are fictional.</text>
+</svg>

@@ -1,0 +1,72 @@
+{
+  "format": "afascan-tools-backup",
+  "version": 1,
+  "exported_at": "2026-12-26T12:29:26.175Z",
+  "reports": [
+    {
+      "id": "822ef900-76ee-4b7c-bb02-443a36c83c14",
+      "source_file": "Screenshot_20261224-143017.png",
+      "source_sha256": "39eac6af9b25236654f0f1607c89888d3642552df6c918c776b2c516b69af194",
+      "imported_at": "2026-12-26T12:27:25.428Z",
+      "ocr_text": "Body Composition Analysis\n2026-12-24 14:30:17\n\nReport ID 20261224143017\n\n162 39 Female\n\nWeight =\n\n63.8kg 23.6kg 2.4kg 20.2kg\nWeight (kg)\n\n63.8\n\nBMI (kg/m2)\n\n24.3\n\nBody Fat Percent (%)\n\n31.7\n\nSkeletal Muscle Mass (Kg)\n\n23.6\n\nScore\n\n73\n\nTarget Weight (kg)\n\n58.2\n\nBasal Metabolic Rate (kcal)\n1378\n\nVisceral Fat Level\n\n5\n\nProtein Percent (%)\n\n15.9\n\nWater Percent (%)\n\n49.8\n\nSynthetic sample; not a real person's health report.\nAll values and identifiers are fictional.\n\n\n--- AFASCAN SUPPLEMENTARY OCR 1 ---\nEnlil\n\nBody Fat Percent (%)\n\n31.7\n\nSkeletal Muscle Mass (Kg)\n\n23.6\n\n\n--- AFASCAN SUPPLEMENTARY OCR 2 ---\n",
+      "extracted_record": {
+        "device": "AfaScan",
+        "report_type": "body_composition",
+        "date": "2026-12-24",
+        "source_file": "Screenshot_20261224-143017.png",
+        "report_id": "20261224143017",
+        "height_cm": 162,
+        "gender": "Female",
+        "weight_kg": 63.8,
+        "muscle_mass_kg": 23.6,
+        "bone_mass_kg": 2.4,
+        "body_fat_mass_kg": 20.2,
+        "skeletal_muscle_mass_kg": null,
+        "bmi": 24.3,
+        "body_fat_percent": 31.7,
+        "score": null,
+        "target_weight_kg": null,
+        "basal_metabolic_rate_kcal": null,
+        "visceral_fat_level": 5,
+        "protein_percent": null,
+        "water_percent": null,
+        "segment_fat_kg": {
+          "right_arm": null,
+          "left_arm": null,
+          "trunk": null,
+          "right_leg": null,
+          "left_leg": null
+        },
+        "segment_lean_kg": {
+          "right_arm": null,
+          "left_arm": null,
+          "trunk": null,
+          "right_leg": null,
+          "left_leg": null
+        },
+        "ocr_status": "ocr",
+        "review_required": true
+      },
+      "overrides": {
+        "bmi": 24.3,
+        "segment_fat_kg": {
+          "right_arm": null,
+          "left_arm": null,
+          "trunk": null,
+          "right_leg": null,
+          "left_leg": null
+        },
+        "segment_lean_kg": {
+          "right_arm": null,
+          "left_arm": null,
+          "trunk": null,
+          "right_leg": null,
+          "left_leg": null
+        }
+      },
+      "review_required": true,
+      "schema_version": 1,
+      "parser_version": 1
+    }
+  ]
+}
