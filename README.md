@@ -15,6 +15,8 @@ Il progetto organizza le misure riportate dallo strumento e non fornisce interpr
 
 ![Preview della dashboard AfaScan con dati sintetici](docs/dashboard-preview.jpg)
 
+Segui il [walkthrough OCR con un referto interamente sintetico](docs/ocr-demo/README.md) per riprodurre importazione, revisione, correzione manuale ed esportazione.
+
 ## Web app
 
 [Apri la web app](https://alsd4git.github.io/afascan-tools/). Non serve installare il CLI.

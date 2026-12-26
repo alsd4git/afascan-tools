@@ -1,0 +1,40 @@
+[
+  {
+    "device": "AfaScan",
+    "report_type": "body_composition",
+    "date": "2026-12-24",
+    "source_file": "Screenshot_20261224-143017.png",
+    "report_id": "20261224143017",
+    "height_cm": 162,
+    "gender": "Female",
+    "weight_kg": 63.8,
+    "muscle_mass_kg": 23.6,
+    "bone_mass_kg": 2.4,
+    "body_fat_mass_kg": 20.2,
+    "skeletal_muscle_mass_kg": null,
+    "bmi": 24.3,
+    "body_fat_percent": 31.7,
+    "score": null,
+    "target_weight_kg": null,
+    "basal_metabolic_rate_kcal": null,
+    "visceral_fat_level": 5,
+    "protein_percent": null,
+    "water_percent": null,
+    "segment_fat_kg": {
+      "right_arm": null,
+      "left_arm": null,
+      "trunk": null,
+      "right_leg": null,
+      "left_leg": null
+    },
+    "segment_lean_kg": {
+      "right_arm": null,
+      "left_arm": null,
+      "trunk": null,
+      "right_leg": null,
+      "left_leg": null
+    },
+    "ocr_status": "ocr",
+    "review_required": true
+  }
+]
